@@ -4,39 +4,62 @@ Test script for Weaviate with multilingual-e5-large model
 """
 import requests
 import time
+import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Configuration
-WEAVIATE_URL = "http://localhost:8080"
-TRANSFORMER_URL = "http://localhost:8000"
+WEAVIATE_HTTP_PORT = os.getenv("WEAVIATE_HTTP_PORT", "8091")
+WEAVIATE_GRPC_PORT = os.getenv("WEAVIATE_GRPC_PORT", "50091")
+TRANSFORMER_PORT = os.getenv("TRANSFORMER_PORT", "8092")
 
-def test_services_health():
-    """Test if both services are running and healthy"""
-    print("🔍 Testing service health...")
+WEAVIATE_URL = f"http://localhost:{WEAVIATE_HTTP_PORT}"
+TRANSFORMER_URL = f"http://localhost:{TRANSFORMER_PORT}"
+
+def test_services_health(max_retries=10, retry_delay=6):
+    """Test if both services are running and healthy with retries"""
+    print("🔍 Testing service health with retries...")
     
     # Test Weaviate
-    try:
-        response = requests.get(f"{WEAVIATE_URL}/v1/meta")
-        if response.status_code == 200:
-            print("✅ Weaviate is running")
-            meta = response.json()
-            print(f"   Version: {meta.get('version', 'Unknown')}")
-        else:
-            print(f"❌ Weaviate health check failed: {response.status_code}")
-            return False
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Cannot connect to Weaviate: {e}")
-        return False
+    weaviate_healthy = False
+    for i in range(max_retries):
+        try:
+            response = requests.get(f"{WEAVIATE_URL}/v1/meta", timeout=5)
+            if response.status_code == 200:
+                print(f"✅ Weaviate is running (attempt {i+1})")
+                meta = response.json()
+                print(f"   Version: {meta.get('version', 'Unknown')}")
+                weaviate_healthy = True
+                break
+            else:
+                print(f"⚠️ Weaviate health check failed: {response.status_code} (attempt {i+1}). Retrying in {retry_delay}s...")
+        except requests.exceptions.RequestException as e:
+            print(f"❌ Cannot connect to Weaviate: {e} (attempt {i+1}). Retrying in {retry_delay}s...")
+        time.sleep(retry_delay)
     
+    if not weaviate_healthy:
+        print("❌ Weaviate did not become healthy after multiple attempts.")
+        return False
+
     # Test Transformer service
-    try:
-        response = requests.get(f"{TRANSFORMER_URL}/.well-known/ready")
-        if response.status_code in [200, 204]:
-            print("✅ Transformer service is running")
-        else:
-            print(f"❌ Transformer service health check failed: {response.status_code}")
-            return False
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Cannot connect to Transformer service: {e}")
+    transformer_healthy = False
+    for i in range(max_retries):
+        try:
+            response = requests.get(f"{TRANSFORMER_URL}/.well-known/ready", timeout=5)
+            if response.status_code in [200, 204]:
+                print(f"✅ Transformer service is running (attempt {i+1})")
+                transformer_healthy = True
+                break
+            else:
+                print(f"⚠️ Transformer service health check failed: {response.status_code} (attempt {i+1}). Retrying in {retry_delay}s...")
+        except requests.exceptions.RequestException as e:
+            print(f"❌ Cannot connect to Transformer service: {e} (attempt {i+1}). Retrying in {retry_delay}s...")
+        time.sleep(retry_delay)
+
+    if not transformer_healthy:
+        print("❌ Transformer service did not become healthy after multiple attempts.")
         return False
     
     return True
@@ -260,10 +283,10 @@ def main():
     """Run all tests"""
     print("🚀 Testing Weaviate with multilingual-e5-large model\n")
     
-    # Wait a moment for services to be ready
-    print("⏳ Waiting for services to be ready...")
-    time.sleep(5)
-    
+    # Print the URLs being used for debugging
+    print(f"Connecting to Weaviate at: {WEAVIATE_URL}")
+    print(f"Connecting to Transformer at: {TRANSFORMER_URL}")
+
     # Run tests in sequence
     if not test_services_health():
         print("\n❌ Services are not healthy. Please check your docker-compose setup.")

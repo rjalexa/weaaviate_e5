@@ -14,25 +14,41 @@ Before you begin, ensure you have the following installed:
 
 The Weaviate and multilingual-e5-large transformer services are defined in the `docker-compose.yml` file.
 
-1.  **Build the Transformer Model Docker Image**:
-    The `multilingual-e5-large.Dockerfile` defines how to build the Docker image for the transformer model. Navigate to the project root and build the image:
+1.  **Start the Services**:
+    Use Docker Compose to build and start the Weaviate and transformer services. The `--build` flag ensures the transformer model Docker image is built from the `multilingual-e5-large.Dockerfile`, and the `-d` flag runs them in detached mode.
     ```bash
-    docker build -t multilingual-e5-large-inference -f multilingual-e5-large.Dockerfile .
-    ```
-
-2.  **Start the Services**:
-    Use Docker Compose to bring up the Weaviate and transformer services. The `-d` flag runs them in detached mode.
-    ```bash
-    docker compose up -d
+    docker compose up --build -d
     ```
     This command will:
     *   Create a Docker network (default: `weaaviate_e5_default`) for the services to communicate.
     *   Create a Docker volume (`weaviate_data`) to persist Weaviate's data.
-    *   Start the `weaviate` service (exposed on `localhost:8080`).
-    *   Start the `multilingual-e5-transformers` service (exposed on `localhost:8000`).
+    *   Start the `weaviate` service (exposed on `localhost:8091` for HTTP and `localhost:50091` for gRPC).
+    *   Start the `multilingual-e5-transformers` service (exposed on `localhost:8092`).
 
     **Note on Docker Network and Volumes**:
     The `docker-compose.yml` file automatically sets up a Docker network for `weaviate` and `multilingual-e5-transformers` to communicate internally using their service names (e.g., `http://multilingual-e5-transformers:8080`). A named volume (`weaviate_data`) is used to ensure that your Weaviate data persists even if the containers are stopped or removed.
+
+## Customizing Ports
+
+The default ports for Weaviate and the transformer service can be easily customized using a `.env` file.
+
+1.  **Create a `.env` file**: Copy the provided `.env.example` file to `.env` in the root directory of the project:
+    ```bash
+    cp .env.example .env
+    ```
+2.  **Define port variables**: Open the newly created `.env` file and adjust the port numbers as desired. The `.env.example` file contains the default values:
+
+    ```
+    WEAVIATE_HTTP_PORT=8091
+    WEAVIATE_GRPC_PORT=50091
+    TRANSFORMER_PORT=8092
+    ```
+
+    *   `WEAVIATE_HTTP_PORT`: The HTTP port for the Weaviate instance.
+    *   `WEAVIATE_GRPC_PORT`: The gRPC port for the Weaviate instance.
+    *   `TRANSFORMER_PORT`: The port for the multilingual-e5-large transformer service.
+
+    If the `.env` file or these variables are not set, the system will default to the values specified above.
 
 ## Running Tests
 

@@ -8,10 +8,19 @@ import time
 import statistics
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Configuration
-WEAVIATE_URL = "http://localhost:8080"
-TRANSFORMER_URL = "http://localhost:8000"
+WEAVIATE_HTTP_PORT = os.getenv("WEAVIATE_HTTP_PORT", "8091")
+WEAVIATE_GRPC_PORT = os.getenv("WEAVIATE_GRPC_PORT", "50091")
+TRANSFORMER_PORT = os.getenv("TRANSFORMER_PORT", "8092")
+
+WEAVIATE_URL = f"http://localhost:{WEAVIATE_HTTP_PORT}"
+TRANSFORMER_URL = f"http://localhost:{TRANSFORMER_PORT}"
 NUM_OBJECTS = 100
 CONCURRENT_REQUESTS = 5  # Number of parallel requests
 
